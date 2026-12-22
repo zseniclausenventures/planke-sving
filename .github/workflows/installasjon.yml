@@ -65,7 +65,7 @@ jobs:
           if (Get-ChildItem 'C:\Min disk\Styret' -Recurse -File) { throw 'Det skulle ikke blitt laget en protokoll' }
       - name: Installer på nytt oppå, nå med opptaksmappe i Google Drive
         run: |
-          $ny = "C:\Min disk\M$([char]0xF8)teopptak"
+          $ny = "C:\Min disk\Styret\M$([char]0xF8)teopptak"
           New-Item -ItemType Directory -Force $ny | Out-Null
           irm "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/scripts/install-windows.ps1" | iex
           & "$env:USERPROFILE\.planke-sving\venv\Scripts\python.exe" -m planke_sving status

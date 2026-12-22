@@ -12,7 +12,7 @@ Windows-app som lager utkast til styreprotokoll fra lydopptak. Kjører i bakgrun
 - `opptak.py`: finner lydfiler, venter på stabil størrelse, leser dato fra navn eller fil, `fil_id` som tåler navnebytte.
 - `tilstand.py`: `behandlet.json` (statuser `ferdig`, `fra_for`, `ikke_mote`, `feilet`) og låsen mellom overvåking og «Kjør nå». Skadet logg stopper appen med vilje.
 - `transkriber.py`: frittstående skript som kjøres med Snippmasters Python (`~/.klippverk/venv`) som egen prosess. Importer aldri noe fra pakken her, og ikke legg til avhengigheter. Prøver talerskille på nytt uten oneDNN hvis det feiler på CPU.
-- `transkripsjon.py`: starter `transkriber.py` uten vindu og med lav prioritet, holder maskinen våken, mellomlagrer i `transkripsjoner/<id>.json`.
+- `transkripsjon.py`: starter `transkriber.py` uten vindu og med lav prioritet, holder maskinen våken, mellomlagrer i `transkripsjoner/<id>.json` (slettes når protokollen er ferdig, ellers etter 14 dager).
 - `protokoller.py`: finner tidligere protokoller (nyeste dato, høyeste revisjon, én per møte), hopper over filer med gjennomgangsboksen (ikke godkjent), lagrer med `open("xb")` så ingenting kan overskrives.
 - `maldok.py`: deler malen i nummererte blokker (`P1`, `T1`). Claude velger malblokk per avsnitt, `word.py` kopierer formatet derfra. Koden kjenner derfor ingen bestemt mal.
 - `standardmal.py`: enkel mal som brukes når protokollmappen bare har PDF-er. Innholdet følger fortsatt PDF-ene.
@@ -20,7 +20,7 @@ Windows-app som lager utkast til styreprotokoll fra lydopptak. Kjører i bakgrun
 - `referat.py`: lokal sjekk av om opptaket er et styremøte (før noe sendes), instruksen, skjemaet `Referat`, kallet, kostnadstak, `logs/forbruk.csv` og mekanisk kontroll av svaret (vedtak må ha ordrett sitat, åpne aksjoner må være med).
 - `word.py`: bygger .docx fra malfilen. Gjennomgangsboksen øverst er også UTKAST-merket. Slettes den, regnes protokollen som godkjent.
 - `flyt.py`: ett opptak fra start til slutt, `Overvaaking` (sveip hvert 15. sekund) og `kjor_naa`. Drive borte og nettbrudd teller ikke som mislykkede forsøk.
-- Opptaksmappen kan ligge i Google Drive (`Min disk\Møteopptak`, som installasjonen finner selv og foretrekker). Er Drive ikke startet, venter overvåkingen stille i 15 minutter før den varsler.
+- Opptaksmappen kan ligge i Google Drive (en mappe som heter `Møteopptak`, inntil tre nivåer under `Min disk`, som installasjonen finner selv). `PLANKE_SVING_VELG=1` gir mappevalg i vindu. Er Drive ikke startet, venter overvåkingen stille i 15 minutter før den varsler.
 - `varsel.py`: Windows-varsler. Tekst sendes som miljøvariabler, aldri inn i skriptet. winotify er avvist fordi den setter filnavn rett inn i PowerShell-kode.
 - `__main__.py`: `overvak`, `kjor [fil ...]`, `aapne`, `status`, `oppsett <opptak> <protokoller>`, `nokkel` (prøver nøkkelen før den lagres), `har-nokkel`.
 - `scripts/install-windows.ps1`: installasjon og oppdatering. Eget miljø i `.planke-sving\venv` med låste pakker (`uv sync --frozen`). Finner mappene selv og spør bare når den må. Autostart med Planlagte oppgaver, ellers Oppstart-mappen. Filen skal være UTF-8 uten BOM, for den kjøres med `irm | iex` i Windows PowerShell 5.1.

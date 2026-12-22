@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 
 import pytest
@@ -72,3 +73,13 @@ def test_transkribering_gjenbrukes_og_feil_meldes(tmp_path, monkeypatch, eget_hj
 def test_mangler_snippmaster(tmp_path):
     with pytest.raises(RuntimeError, match="Snippmaster"):
         tr.transkriber(Config("x", "y", transkriber_python=str(tmp_path / "nei")), tmp_path / "a", "id")
+
+
+def test_mellomlager_ryddes(eget_hjem):
+    m = eget_hjem / "transkripsjoner"
+    m.mkdir(parents=True)
+    for n in ("ferdig", "gammel", "ny"):
+        (m / f"{n}.json").write_text("{}", encoding="utf-8")
+    os.utime(m / "gammel.json", (1, 1))
+    tr.glem("ferdig"), tr.glem("finnes-ikke"), tr.rydd_gamle()
+    assert [f.name for f in m.iterdir()] == ["ny.json"]

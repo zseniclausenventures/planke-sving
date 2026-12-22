@@ -29,23 +29,14 @@ function Finn-Opptaksmappe {
   }
 }
 
-function Finn-Driveopptak {
-  # Egen mappe i Google Drive som mobilen laster opp til: «Møteopptak», rett under Min disk.
-  foreach ($disk in Get-PSDrive -PSProvider FileSystem) {
-    foreach ($drive in 'Min disk', 'My Drive') {
-      $m = Join-Path $disk.Root "$drive\M$([char]0xF8)teopptak"
-      if (Test-Path -LiteralPath $m -PathType Container) { return $m }
-    }
-  }
-}
-
-function Finn-Protokollmapper {
+function Finn-Drivemapper([string]$mappenavn) {
+  # Leter under «Min disk» i Google Drive, inntil tre nivåer ned.
   foreach ($disk in Get-PSDrive -PSProvider FileSystem) {
     foreach ($drive in 'Min disk', 'My Drive') {
       $rot = Join-Path $disk.Root $drive
       if (Test-Path -LiteralPath $rot) {
         Get-ChildItem -LiteralPath $rot -Directory -Recurse -Depth 2 -ErrorAction SilentlyContinue |
-          Where-Object { $_.Name -eq "M$([char]0xF8)tereferater" } | ForEach-Object { $_.FullName }
+          Where-Object { $_.Name -eq $mappenavn } | ForEach-Object { $_.FullName }
       }
     }
   }
@@ -107,24 +98,35 @@ try {
   $cfg = $null
   $cfgfil = Join-Path $hjem 'config.json'
   if (Test-Path $cfgfil) { $cfg = Get-Content $cfgfil -Raw -Encoding UTF8 | ConvertFrom-Json }
-  $opptak = Finn-Driveopptak
-  if (-not $opptak -and $cfg) {
-    if (Test-Path -LiteralPath $cfg.opptaksmappe) { $opptak = $cfg.opptaksmappe }
-    elseif ($cfg.opptaksmappe -match '\\(Min disk|My Drive)\\') { throw 'Finner ikke opptaksmappen i Google Drive. Start Google Drive, vent litt og kjør dette på nytt.' }
+  $velg = [bool]$env:PLANKE_SVING_VELG
+  $o = [char]0xF8
+  $iDrive = '\\(Min disk|My Drive)\\'
+  $opptak = $protokoll = $null
+  if (-not $velg) {
+    # Rekkefølge: mappen i Drive som alt er valgt, «Møteopptak» i Drive, den gamle mappen, «Mobilopptak» på skrivebordet.
+    if ($cfg -and $cfg.opptaksmappe -match $iDrive -and (Test-Path -LiteralPath $cfg.opptaksmappe)) { $opptak = $cfg.opptaksmappe }
+    if (-not $opptak) {
+      $funnet = @(Finn-Drivemapper "M${o}teopptak")
+      if ($funnet.Count -eq 1) { $opptak = $funnet[0] }
+      elseif ($funnet.Count -eq 0 -and $cfg) {
+        if (Test-Path -LiteralPath $cfg.opptaksmappe) { $opptak = $cfg.opptaksmappe }
+        elseif ($cfg.opptaksmappe -match $iDrive) { throw 'Finner ikke opptaksmappen i Google Drive. Start Google Drive, vent litt og kjør dette på nytt.' }
+      }
+      elseif ($funnet.Count -eq 0) { $opptak = Finn-Opptaksmappe }
+    }
+    if ($cfg) { $protokoll = $cfg.protokollmappe }
+    else {
+      $funnet = @(Finn-Drivemapper "M${o}tereferater")
+      if ($funnet.Count -eq 1) { $protokoll = $funnet[0] }
+    }
   }
-  if (-not $opptak) { $opptak = Finn-Opptaksmappe }
   if (-not $opptak) {
     Write-Host '      Velg mappen der opptakene legges (et vindu har åpnet seg).' -ForegroundColor Yellow
     $opptak = Velg-Mappe 'Velg mappen der lydopptakene legges'
   }
-  if ($cfg) { $protokoll = $cfg.protokollmappe }
-  else {
-    $funnet = @(Finn-Protokollmapper)
-    if ($funnet.Count -eq 1) { $protokoll = $funnet[0] }
-    else {
-      Write-Host '      Velg mappen med styrereferatene i Google Drive (et vindu har åpnet seg).' -ForegroundColor Yellow
-      $protokoll = Velg-Mappe 'Velg mappen med styrereferatene i Google Drive'
-    }
+  if (-not $protokoll) {
+    Write-Host '      Velg mappen med styrereferatene (et vindu har åpnet seg). Nye utkast lagres også der.' -ForegroundColor Yellow
+    $protokoll = Velg-Mappe 'Velg mappen med styrereferatene. Nye utkast lagres også der.'
   }
   Write-Host "[3/6] Opptak:     $opptak"
   Write-Host "      Protokoller: $protokoll"
@@ -193,6 +195,7 @@ try {
   Write-Host 'Ta et skjermbilde av dette vinduet. Det er trygt å kjøre installasjonen på nytt.'
   if ($env:PLANKE_SVING_REF) { throw }
 } finally {
+  Remove-Item Env:PLANKE_SVING_VELG -ErrorAction SilentlyContinue
   Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
 }

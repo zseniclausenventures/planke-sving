@@ -78,6 +78,16 @@ def test_nytt_opptak_gir_ett_utkast(rigg):
     assert rigg.tikk() == rigg.tikk() == 0 and len(rigg.kall) == 1
 
 
+def test_opptaket_kan_slettes_etterpaa(rigg):
+    f = rigg.nytt()
+    rigg.tikk(), rigg.tikk()
+    f.unlink()
+    assert rigg.tikk() == 0 and len(rigg.protokoller()) == 2 and len(rigg.varsler) == 1
+    rigg.nytt()                                      # samme opptak lagt inn igjen
+    rigg.tikk(), rigg.tikk()
+    assert len(rigg.kall) == 1
+
+
 def test_omstart_og_navnebytte_gir_ikke_ny_protokoll(rigg):
     f = rigg.nytt()
     rigg.tikk(), rigg.tikk()

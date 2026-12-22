@@ -71,6 +71,7 @@ def lag_protokoll(cfg: Config, lydfil: Path, id_: str, tilstand: Tilstand, tving
     sti = protokoller.lagre_nytt(_protokollmappe(cfg), dato, word.bygg(historikk.mal, ref, funn))
     tilstand.sett(id_, lydfil.name, FERDIG, protokoll=sti.name)
     lager.unlink(missing_ok=True)
+    transkripsjon.glem(id_)
     varsel.vis("Utkast til styreprotokoll er klart", sti.name, sti)
     return sti
 
@@ -120,6 +121,7 @@ class Overvaaking:
         self.stabil = opptak.Stabilitet(stabil_sekunder)
         self.neste: dict[str, float] = {}
         self.id_er: dict[tuple, str] = {}
+        transkripsjon.rydd_gamle()
         self.borte_siden: float | None = None
         self.borte_meldt = False
 

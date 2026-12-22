@@ -6,6 +6,7 @@ import logging
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from .config import Config, hjem, skriv_trygt
@@ -62,6 +63,19 @@ def transkriber(cfg: Config, lydfil: Path, id_: str) -> dict:
         if p.returncode != 0 or not lager.exists():
             raise RuntimeError("Transkriberingen feilet: " + (" | ".join(siste)[-400:] or f"kode {p.returncode}"))
     return json.loads(lager.read_text(encoding="utf-8"))
+
+
+def glem(id_: str) -> None:
+    """Sletter mellomlageret for ett opptak når protokollen er ferdig. Tekstfilen i opptaksmappen blir liggende."""
+    (hjem() / "transkripsjoner" / f"{id_}.json").unlink(missing_ok=True)
+
+
+def rydd_gamle(dager: float = 14) -> None:
+    """Mellomlagrede transkripsjoner, også av private opptak, skal ikke bli liggende skjult på maskinen."""
+    grense = time.time() - dager * 86400
+    for f in (hjem() / "transkripsjoner").glob("*.json"):
+        if f.stat().st_mtime < grense:
+            f.unlink(missing_ok=True)
 
 
 def klokke(sekunder: float) -> str:

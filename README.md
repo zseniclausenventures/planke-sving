@@ -20,9 +20,17 @@ Opptak som alt ligger i mappen når appen installeres første gang, blir ikke be
 
 ### Rett fra mobilen
 
-Lag en mappe som heter `Møteopptak` rett under «Min disk» i Google Drive, og kjør kommandoen over én gang til. Da overvåker appen den mappen i stedet. Etter møtet deler du opptaket fra mobilen til Google Drive og velger `Møteopptak`. Laptopen lager referatet neste gang den er på.
+Lag en mappe som heter `Møteopptak` i Google Drive, og kjør kommandoen over én gang til. Da overvåker appen den mappen i stedet. Etter møtet deler du opptaket fra mobilen til Google Drive og velger `Møteopptak`. Laptopen lager referatet neste gang den er på.
 
-Ikke legg mappen inne i en mappe som er delt med andre. Da kan de høre opptaket og lese transkripsjonen.
+Ligger mappen inne i en mappe som er delt med andre, kan de høre opptaket og lese transkripsjonen.
+
+### Velge andre mapper
+
+Denne åpner to vinduer der du velger mappen for opptak og mappen for referater. Utkastene lagres i samme mappe som de tidligere referatene, fordi appen bruker dem som mal og henter åpne aksjoner derfra.
+
+```powershell
+$env:PLANKE_SVING_VELG=1; irm https://raw.githubusercontent.com/zseniclausenventures/planke-sving/main/scripts/install-windows.ps1 | iex
+```
 
 ## Bruke
 
@@ -43,6 +51,7 @@ Si gjerne dato, sted, navn og vedtak tydelig i møtet. Det gir et bedre utkast.
 - **Appen sender aldri lyden noe sted.** Transkriberingen skjer lokalt. Ligger opptaksmappen i Google Drive eller en annen skytjeneste, lagres lyden og transkripsjonen også der.
 - **Teksten fra styremøter sendes til Claude API** (Anthropic), sammen med de fem siste referatene. Si fra til deltakerne at møtet tas opp og behandles slik.
 - **Opptak som ikke ligner et styremøte, sendes ikke.** De blir bare transkribert på maskinen. «Kjør nå» spør om hvert enkelt.
+- **Opptaket kan slettes når referatet er godkjent.** Tekstversjonen ligger i undermappen `Transkripsjoner` til du sletter den.
 - Nøkkelen ligger i Windows Credential Manager.
 
 ## Innstillinger
