@@ -1,7 +1,8 @@
-"""Kommandoer: overvak, kjor [lydfil ...], merk-gamle, nokkel, status."""
+"""Kommandoer: overvak, kjor [lydfil ...], aapne, status, oppsett <opptaksmappe> <protokollmappe>, nokkel, har-nokkel."""
 
 import logging
 import logging.handlers
+import os
 import sys
 import time
 from pathlib import Path
@@ -57,8 +58,56 @@ def nokkel() -> int:
     if not verdi.startswith("sk-ant-"):
         print("Dette ligner ikke en Anthropic-nøkkel (skal starte med sk-ant-).")
         return 1
+    if feil := prov_nokkel(verdi):
+        print(feil)
+        return 1
     keyring.set_password("planke-sving", "anthropic", verdi)
-    print("Nøkkelen er lagret.")
+    print("Nøkkelen virker og er lagret.")
+    return 0
+
+
+def prov_nokkel(verdi: str) -> str:
+    """Tom streng når nøkkelen virker. Telling av tokens er gratis."""
+    import anthropic
+    modell = config.les().modell if (config.hjem() / "config.json").exists() else config.Config("", "").modell
+    try:
+        anthropic.Anthropic(api_key=verdi).messages.count_tokens(
+            model=modell, messages=[{"role": "user", "content": "hei"}])
+    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
+        return "Anthropic godtok ikke nøkkelen. Kopier den på nytt."
+    except anthropic.APIConnectionError:
+        return "Fikk ikke kontakt med Anthropic. Sjekk nettet og prøv igjen."
+    return ""
+
+
+def har_nokkel() -> int:
+    import keyring
+    return 0 if keyring.get_password("planke-sving", "anthropic") else 1
+
+
+def oppsett(opptaksmappe: str, protokollmappe: str) -> int:
+    """Lagrer mappene. Andre innstillinger beholdes. Bare første gang merkes gamle opptak som ferdige."""
+    fil = config.hjem() / "config.json"
+    forste = not fil.exists()
+    cfg = config.Config(opptaksmappe, protokollmappe) if forste else config.les()
+    cfg.opptaksmappe, cfg.protokollmappe = opptaksmappe, protokollmappe
+    if not cfg.opptak().is_dir():
+        print(f"Finner ikke opptaksmappen {opptaksmappe}")
+        return 1
+    if forste:
+        # Før config lagres: avbrytes installasjonen her, må neste forsøk fortsatt regnes som det første.
+        print(f"{flyt.merk_gamle(cfg)} gamle opptak blir ikke behandlet.")
+    config.skriv(cfg)
+    return 0
+
+
+def aapne() -> int:
+    mappe = config.les().protokoller()
+    if mappe is None:
+        varsel.vis("Finner ikke protokollmappen", "Er Google Drive startet? Vent litt og prøv igjen.")
+        return 1
+    if sys.platform == "win32":
+        os.startfile(mappe)
     return 0
 
 
@@ -70,10 +119,14 @@ def main() -> int:
             return overvak(log)
         if kommando == "kjor":
             flyt.kjor_naa(config.les(), [Path(a) for a in resten])
-        elif kommando == "merk-gamle":
-            print(f"{flyt.merk_gamle(config.les())} gamle opptak blir ikke behandlet.")
+        elif kommando == "aapne":
+            return aapne()
+        elif kommando == "oppsett" and len(resten) == 2:
+            return oppsett(*resten)
         elif kommando == "nokkel":
             return nokkel()
+        elif kommando == "har-nokkel":
+            return har_nokkel()
         elif kommando == "status":
             for p in Tilstand().data.values():
                 print(f"{p['tid']}  {p['status']:<16} {p['fil']}  {p.get('protokoll') or p.get('feil') or ''}")

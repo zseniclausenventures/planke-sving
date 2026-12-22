@@ -9,7 +9,7 @@ import pytest
 from eksempel import TRANSKRIPSJON, lag_mal, lag_svar
 
 from planke_sving import flyt, referat, transkripsjon, varsel
-from planke_sving.config import Config, skriv
+from planke_sving.config import Config, les, skriv
 from planke_sving.tilstand import FEILET, FERDIG, IKKE_MOTE, Tilstand, enelaas
 
 PRIVAT = {**TRANSKRIPSJON, "avsnitt": [{"s": 0, "e": 9, "taler": "Taler 1", "t": "Hei, dette er en privat samtale."}]}
@@ -179,13 +179,34 @@ def test_feil_ved_lagring_koster_ikke_et_nytt_kall(rigg, monkeypatch):
     assert len(rigg.kall) == 1 and len(rigg.protokoller()) == 2
 
 
-def test_kommandolinjen_starter_og_skriver_logg(tmp_path, eget_hjem):
-    (tmp_path / "opptak").mkdir()
-    skriv(Config(str(tmp_path / "opptak"), str(tmp_path / "ingen")))
-    r = subprocess.run([sys.executable, "-m", "planke_sving", "merk-gamle"], capture_output=True, text=True,
-                       encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1"})
-    assert r.returncode == 0, r.stderr
-    assert "0 gamle opptak" in r.stdout and (eget_hjem / "logs" / "planke-sving.log").exists()
+def _cli(*arg, **k):
+    return subprocess.run([sys.executable, "-m", "planke_sving", *arg], capture_output=True, text=True, encoding="utf-8",
+                          env={**os.environ, "PYTHONUTF8": "1"}, **k)
+
+
+def test_oppsett_merker_gamle_opptak_bare_foerste_gang(tmp_path, eget_hjem):
+    opptak = tmp_path / "Mobil opptak æøå"
+    opptak.mkdir()
+    (opptak / "gammel.m4a").write_bytes(b"1")
+    r = _cli("oppsett", str(opptak), r"G:\Min disk\Møtereferater")
+    assert r.returncode == 0 and "1 gamle opptak" in r.stdout, r.stderr
+    assert (eget_hjem / "logs" / "planke-sving.log").exists()
+    fil = eget_hjem / "config.json"
+    fil.write_text(fil.read_text(encoding="utf-8").replace("2.0", "3.5", 1), encoding="utf-8")
+    (opptak / "ny.m4a").write_bytes(b"2")
+    r = _cli("oppsett", str(opptak), r"G:\Min disk\Annet")
+    assert r.returncode == 0 and "gamle" not in r.stdout
+    c = les()
+    assert c.maks_kostnad_usd == 3.5 and c.protokollmappe.endswith("Annet") and len(Tilstand().data) == 1
+
+
+def test_oppsett_uten_opptaksmappe_feiler(tmp_path):
+    assert _cli("oppsett", str(tmp_path / "nei"), "x").returncode == 1
+
+
+def test_feil_noekkel_lagres_ikke():
+    r = _cli("nokkel", input="passord123\n")
+    assert r.returncode == 1 and "sk-ant-" in r.stdout and "passord123" not in r.stdout + r.stderr
 
 
 def test_bare_en_overvaaking_om_gangen(tmp_path):

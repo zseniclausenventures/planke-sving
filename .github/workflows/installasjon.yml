@@ -1,0 +1,88 @@
+name: installasjon
+# Installerer appen på en ren Windows-maskin slik brukeren gjør det, og lar bakgrunnsoppgaven behandle et ekte opptak.
+# Talemodellen er byttet med en liten en, og ingenting sendes til Claude.
+on:
+  push:
+    paths: ["scripts/**", "src/**", "uv.lock", "pyproject.toml", ".github/workflows/installasjon.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: powershell
+    env:
+      PLANKE_SVING_REF: ${{ github.sha }}
+    steps:
+      - name: Etterlign Snippmaster, Google Drive og et gammelt opptak
+        run: |
+          $k = "$env:USERPROFILE\.klippverk"
+          New-Item -ItemType Directory -Force "$k\bin", "$k\models" | Out-Null
+          $env:UV_INSTALL_DIR = "$k\bin"; $env:UV_NO_MODIFY_PATH = '1'
+          irm https://astral.sh/uv/install.ps1 | iex
+          & "$k\bin\uv.exe" venv -q --python 3.12 "$k\venv"
+          & "$k\bin\uv.exe" pip install -q --python "$k\venv\Scripts\python.exe" faster-whisper soundfile static-ffmpeg
+          & "$k\venv\Scripts\python.exe" -c "from huggingface_hub import snapshot_download; snapshot_download('Systran/faster-whisper-tiny', local_dir=r'$k\models\nb-whisper-large-ct2')"
+          $ref = "C:\Min disk\Styret\M$([char]0xF8)tereferater"
+          New-Item -ItemType Directory -Force $ref, "$([Environment]::GetFolderPath('Desktop'))\Mobilopptak" | Out-Null
+          [IO.File]::WriteAllBytes("$([Environment]::GetFolderPath('Desktop'))\Mobilopptak\gammel.m4a", [byte[]](1..200))
+      - name: Installer med samme kommando som brukeren (falsk nøkkel ligger klar)
+        run: |
+          & "$env:USERPROFILE\.klippverk\bin\uv.exe" run -q --no-project --python 3.12 --with keyring python -c "import keyring; keyring.set_password('planke-sving','anthropic','sk-ant-falsk')"
+          irm "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/scripts/install-windows.ps1" | iex
+      - name: Kontroller resultatet
+        run: |
+          $h = "$env:USERPROFILE\.planke-sving"; $d = [Environment]::GetFolderPath('Desktop')
+          Get-Content "$h\config.json" -Encoding UTF8
+          $c = Get-Content "$h\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($c.protokollmappe -ne "C:\Min disk\Styret\M$([char]0xF8)tereferater") { throw "Feil protokollmappe: $($c.protokollmappe)" }
+          if ((Get-ChildItem $d -Filter 'planke-sving*.lnk').Count -ne 2) { throw 'Mangler snarveier' }
+          Get-ChildItem $d -Filter '*.lnk' | ForEach-Object { $_.Name }
+          $t = Get-ScheduledTask planke-sving
+          "Oppgave: $($t.State), batteri: $($t.Settings.DisallowStartIfOnBatteries)/$($t.Settings.StopIfGoingOnBatteries), tidsgrense: $($t.Settings.ExecutionTimeLimit)"
+          if ($t.Settings.DisallowStartIfOnBatteries -or $t.Settings.StopIfGoingOnBatteries -or $t.Settings.ExecutionTimeLimit -ne 'PT0S') { throw 'Feil innstillinger' }
+          Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Select-Object Name, CommandLine | Format-List
+          if (Get-CimInstance Win32_Process -Filter "Name = 'conhost.exe'" | Where-Object { $_.ParentProcessId -in (Get-CimInstance Win32_Process -Filter "Name = 'pythonw.exe'").ProcessId }) { throw 'Synlig konsoll' }
+      - name: Legg et opptak i mappen og vent på bakgrunnsoppgaven
+        run: |
+          Add-Type -AssemblyName System.Speech
+          $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $wav = "$env:TEMP\tale.wav"
+          $s.SetOutputToWaveFile($wav); $s.Speak('Hello, this is a short private recording for testing. It is not a meeting at all.'); $s.Dispose()
+          $navn = "Opptak $([char]0xE6)$([char]0xF8)$([char]0xE5) 261105_180012.wav"
+          $m = "$([Environment]::GetFolderPath('Desktop'))\Mobilopptak"
+          Copy-Item $wav "$m\$navn"
+          $logg = "$env:USERPROFILE\.planke-sving\behandlet.json"
+          foreach ($i in 1..60) { Start-Sleep 5; if ((Test-Path $logg) -and (Get-Content $logg -Raw -Encoding UTF8) -match 'ikke_mote|feilet') { break } }
+          Get-Content "$env:USERPROFILE\.planke-sving\logs\planke-sving.log" -Encoding UTF8
+          Get-Content $logg -Encoding UTF8
+          Get-ChildItem "$m\Transkripsjoner" | ForEach-Object { $_.Name; Get-Content $_.FullName -Encoding UTF8 }
+          $t = Get-Content $logg -Raw -Encoding UTF8
+          if ($t -notmatch 'ikke_mote' -or $t -notmatch 'fra_for') { throw 'Opptaket ble ikke behandlet som ventet' }
+          if (Get-ChildItem 'C:\Min disk\Styret' -Recurse -File) { throw 'Det skulle ikke blitt laget en protokoll' }
+      - name: Installer på nytt oppå (oppdatering)
+        run: |
+          irm "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/scripts/install-windows.ps1" | iex
+          & "$env:USERPROFILE\.planke-sving\venv\Scripts\python.exe" -m planke_sving status
+          $n = @(Get-CimInstance Win32_Process -Filter "Name = 'pythonw.exe'" | Where-Object { $_.CommandLine -like '*planke_sving overvak*' }).Count
+          "Prosesser etter oppdatering: $n"
+          if ($n -lt 1 -or $n -gt 2) { throw 'Feil antall prosesser' }
+      - name: Vanlig bruker uten administrator
+        run: |
+          $p = [guid]::NewGuid().ToString() + 'Aa1!'
+          $sp = ConvertTo-SecureString $p -AsPlainText -Force
+          New-LocalUser vanlig -Password $sp | Out-Null
+          Add-LocalGroupMember -SID S-1-5-32-545 -Member vanlig -ErrorAction SilentlyContinue
+          $ut = 'C:\Users\Public\vanlig.txt'
+          Set-Content C:\Users\Public\t.ps1 @'
+          try {
+            $b = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+            Register-ScheduledTask -TaskName planke-prove -Action (New-ScheduledTaskAction -Execute cmd.exe) -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $b) -Principal (New-ScheduledTaskPrincipal -UserId $b -LogonType Interactive -RunLevel Limited) -ErrorAction Stop | Out-Null
+            "$b : oppgaven kan registreres uten administrator" | Set-Content C:\Users\Public\vanlig.txt
+          } catch { "Uten administrator: $($_.Exception.Message) (Oppstart-mappen brukes)" | Set-Content C:\Users\Public\vanlig.txt }
+          '@
+          Start-Process powershell '-NoProfile -ExecutionPolicy Bypass -File C:\Users\Public\t.ps1' -Credential (New-Object pscredential 'vanlig', $sp) -WorkingDirectory C:\Users\Public -Wait
+          Get-Content $ut
