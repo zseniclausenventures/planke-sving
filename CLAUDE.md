@@ -21,7 +21,9 @@ Windows-app som lager utkast til styreprotokoll fra lydopptak. Kjører i bakgrun
 - `word.py`: bygger .docx fra malfilen. Gjennomgangsboksen øverst er også UTKAST-merket. Slettes den, regnes protokollen som godkjent.
 - `flyt.py`: ett opptak fra start til slutt, `Overvaaking` (sveip hvert 15. sekund) og `kjor_naa`. Drive borte og nettbrudd teller ikke som mislykkede forsøk.
 - `varsel.py`: Windows-varsler. Tekst sendes som miljøvariabler, aldri inn i skriptet. winotify er avvist fordi den setter filnavn rett inn i PowerShell-kode.
-- `__main__.py`: `overvak`, `kjor [fil ...]`, `merk-gamle`, `nokkel`, `status`.
+- `__main__.py`: `overvak`, `kjor [fil ...]`, `aapne`, `status`, `oppsett <opptak> <protokoller>`, `nokkel` (prøver nøkkelen før den lagres), `har-nokkel`.
+- `scripts/install-windows.ps1`: installasjon og oppdatering. Eget miljø i `.planke-sving\venv` med låste pakker (`uv sync --frozen`). Finner mappene selv og spør bare når den må. Autostart med Planlagte oppgaver, ellers Oppstart-mappen. Filen skal være UTF-8 uten BOM, for den kjøres med `irm | iex` i Windows PowerShell 5.1.
+- `.github/workflows/installasjon.yml`: installerer på en ren Windows-maskin og lar bakgrunnsoppgaven behandle et opptak, med en liten talemodell og uten Claude. Kjør den før hver endring regnes som ferdig.
 
 ## Personvern
 - Opptaksmappen kan ha private opptak. Bare det som ligner et styremøte, sendes til Claude. «Kjør nå» spør om hvert enkelt av de andre.

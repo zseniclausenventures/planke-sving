@@ -1,25 +1,72 @@
 # planke-sving
 
-Lager utkast til styreprotokoll fra et lydopptak, på en vanlig Windows-laptop.
+Legg et lydopptak av styremøtet i en mappe på Windows-maskinen. Da kommer et utkast til referat i Word av seg selv, i samme form som de tidligere referatene.
 
-Under bygging. Installasjonsskriptet er ikke klart ennå.
+Utkastet må alltid leses, rettes og godkjennes av et menneske.
 
-## Slik virker det
+## Installere
 
-1. Et nytt opptak legges i opptaksmappen.
-2. Opptaket transkriberes på maskinen, med talerskille. Lyden sendes aldri noe sted.
-3. Ligner det et styremøte, sendes transkripsjonen og de siste protokollene til Claude API.
-4. Et utkast i Word lagres i protokollmappen, med samme utseende som forrige protokoll.
+1. [Snippmaster](https://github.com/zseniclausenventures/snippmaster) må være installert og startet minst én gang. Appen bruker talemodellene derfra.
+2. Google Drive må være startet, og en Anthropic-nøkkel må ligge klar.
+3. Åpne PowerShell fra Start-menyen, lim inn dette og trykk Enter:
 
-Utkastet må alltid leses og godkjennes av et menneske.
+```powershell
+irm https://raw.githubusercontent.com/zseniclausenventures/planke-sving/main/scripts/install-windows.ps1 | iex
+```
 
-## Hva repoet aldri inneholder
+Den samme kommandoen oppdaterer appen. Mapper, nøkkel og loggen over behandlede opptak beholdes.
 
-Nøkler, lydfiler, transkripsjoner eller protokoller. `.githooks/pre-commit` stopper dem lokalt, og GitHub Actions sjekker på nytt.
-Slå på sperren etter kloning:
+Opptak som alt ligger i mappen når appen installeres, blir ikke behandlet.
+
+## Bruke
+
+1. **Legg opptaket i opptaksmappen.** Resten går av seg selv i bakgrunnen. Maskinen må være på, og et langt møte kan ta flere timer.
+2. **Et varsel sier fra når utkastet er klart.** Det ligger i referatmappen som `ÅÅÅÅ.MM.DD_Styrereferat.docx`.
+3. **Les den røde boksen øverst først.** Der står alt som er uklart.
+4. **Slett boksen når referatet er rettet og godkjent.** Først da brukes det som mal, og aksjonene følger med til neste møte.
+
+På skrivebordet ligger to snarveier:
+
+- **planke-sving** åpner referatmappen.
+- **planke-sving - Kjør nå** behandler nye opptak med en gang, og prøver de som feilet på nytt. Du kan også dra en lydfil og slippe den på snarveien, for eksempel et gammelt opptak.
+
+Si gjerne dato, sted, navn og vedtak tydelig i møtet. Det gir et bedre utkast.
+
+## Personvern
+
+- **Lyden forlater aldri maskinen.** Transkriberingen skjer lokalt.
+- **Teksten fra styremøter sendes til Claude API** (Anthropic), sammen med de fem siste referatene. Si fra til deltakerne at møtet tas opp og behandles slik.
+- **Opptak som ikke ligner et styremøte, sendes ikke.** De blir bare transkribert på maskinen. «Kjør nå» spør om hvert enkelt.
+- Nøkkelen ligger i Windows Credential Manager.
+
+## Innstillinger
+
+`%USERPROFILE%\.planke-sving\config.json`:
+
+| Felt | Betydning |
+|---|---|
+| `opptaksmappe`, `protokollmappe` | Mappene. «Min disk» og «My Drive» virker begge |
+| `maks_kostnad_usd` | Tak per protokoll. Appen stopper og varsler heller enn å gå over |
+| `min_minutter` | Kortere opptak regnes ikke som et møte |
+| `antall_protokoller` | Hvor mange tidligere referater som sendes med |
+
+Forbruk per protokoll står i `logs\forbruk.csv`, og feil i `logs\planke-sving.log`.
+
+## Avinstallere
+
+```powershell
+Unregister-ScheduledTask planke-sving -Confirm:$false
+```
+
+Slett deretter `%USERPROFILE%\.planke-sving`, de to snarveiene og `planke-sving` i Windows Credential Manager. Referater og opptak røres ikke.
+
+## Utvikling
 
 ```bash
 git config core.hooksPath .githooks
+uv run pytest
 ```
+
+Repoet skal aldri inneholde nøkler, lydfiler, transkripsjoner eller referater. Sperren over stopper dem lokalt, og GitHub Actions sjekker på nytt.
 
 Lisens: MIT.
