@@ -117,6 +117,27 @@ class Maldokument:
         stil = Paragraph(p, self.dok).style
         return stil.name if stil is not None else "Normal"
 
+    def _utseende(self, p) -> list[str]:
+        """Manuell formatering. Mange protokoller bruker bare «Normal», og da er dette det eneste som skiller en
+        overskrift fra vanlig tekst."""
+        biter = [r for r, t in _tekstdeler(p) if t.strip()]
+        if not biter:
+            return []
+        ut = []
+        if all(er_fet(r) for r in biter):
+            ut.append("fet")
+        for navn, tag in (("kursiv", "w:i"), ("understreket", "w:u")):
+            e = biter[0].find(qn("w:rPr") + "/" + qn(tag))
+            if e is not None and e.get(qn("w:val")) not in ("0", "false", "off", "none"):
+                ut.append(navn)
+        sz = biter[0].find(qn("w:rPr") + "/" + qn("w:sz"))
+        if sz is not None:
+            ut.append(f"{int(sz.get(qn('w:val'))) / 2:g} pt")
+        jc = p.find(qn("w:pPr") + "/" + qn("w:jc"))
+        if jc is not None and jc.get(qn("w:val")) in ("center", "right"):
+            ut.append("midtstilt" if jc.get(qn("w:val")) == "center" else "høyrestilt")
+        return ut
+
     def topp_og_bunn(self):
         """Avsnitt i alle topptekster og bunntekster som finnes i dokumentet, hver bare én gang."""
         sett = []
@@ -143,7 +164,8 @@ class Maldokument:
                     merker.append("bilde")
                 if har_sideskift(e):
                     merker.append("sideskift")
-                ut.append(f"{id_} [{', '.join(merker)}] {tekst(e, True)}".rstrip())
+                merker += self._utseende(e)
+                ut.append(f"{id_} [{', '.join(merker)}] {tekst(e, 'fet' not in merker)}".rstrip())
             else:
                 ut.append(f"{id_} [tabell]")
                 for i, tr in enumerate(rader(e)):

@@ -71,9 +71,23 @@ def test_utkast_brukes_ikke_men_meldes(tmp_path, mal):
     assert any("2026.11.05_Styrereferat.docx er fortsatt merket som utkast" in m for m in h.merknader)
 
 
-def test_uten_word_mal_stopper(tmp_path):
-    with pytest.raises(RuntimeError, match="mal"):
+def test_tom_protokollmappe_stopper(tmp_path):
+    with pytest.raises(RuntimeError, match="protokoller"):
         protokoller.les(tmp_path, 5)
+
+
+def test_bare_pdf_gir_standardmal(tmp_path, monkeypatch):
+    (tmp_path / "2026.11.03_Styrereferat.pdf").write_bytes(b"x")
+    monkeypatch.setattr(protokoller, "les_pdf", lambda sti: "Referat av styremøte")
+    h = protokoller.les(tmp_path, 5)
+    assert "[Normal, fet, understreket] Overskrift" in h.mal.beskrivelse()
+    assert "standardform" in h.merknader[0]
+    s = lag_svar()
+    s.blokker = [s.blokker[5].model_copy(update={"mal": "P4"})]
+    p = aapne(word.bygg(h.mal, s, [])).paragraphs
+    r = next(x for x in p if x.text.startswith("Sak 43/26")).runs[0]
+    assert r.bold and r.underline
+    assert any("nye numre" in f for f in referat.kontroller(s, TRANSKRIPSJON, h, DATO))
 
 
 def test_lagrer_aldri_over_en_annen_fil(tmp_path):
@@ -152,6 +166,7 @@ def test_kontroll_finner_mangler(mal):
     (" ".join(a["t"] for a in TRANSKRIPSJON["avsnitt"]), 1800, True),
     (" ".join(a["t"] for a in TRANSKRIPSJON["avsnitt"]), 60, False),
     ("Hei mamma, jeg var hos legen i dag. Saken er at jeg må ta en prøve.", 1800, False),
+    ("Hei, dette er styremøte. Er innkalling og agenda godkjent? Neste møte er i januar, og medlemmene må få beskjed.", 1800, True),
     ("Styret på jobben er rart. Skriver du referat fra den saken?", 1800, False),
 ])
 def test_private_opptak_stoppes_foer_sending(tekst, varighet, ja):

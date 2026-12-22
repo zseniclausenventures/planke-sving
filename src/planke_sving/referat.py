@@ -66,7 +66,8 @@ Utkastet blir lest og rettet av styret før det godkjennes. En feil som ser rikt
 
 <innhold>
 - Bruk den nyeste protokollen som mal: samme språk, overskrifter, saksnummerering, rekkefølge og detaljnivå. \
-Fortsett nummerserier (møtenummer, saksnummer, aksjonsnummer) der forrige protokoll slapp.
+Fortsett nummerserier (møtenummer, saksnummer, aksjonsnummer) der forrige protokoll slapp. Bruker de tidligere \
+protokollene ikke møtenummer eller saksnumre, skal du heller ikke gjøre det.
 - Finn navnene på talerne fra presentasjonsrunden og fra deltakerlistene i tidligere protokoller. Transkripsjonen \
 staver ofte navn feil: bruk skrivemåten fra tidligere protokoller når det tydelig er samme person.
 - Ta med tid, sted, deltakere, forfall, om styret var beslutningsdyktig, saker med kort saksfremstilling, nøyaktige \
@@ -87,6 +88,11 @@ navn og åpne aksjoner. De er aldri kilde til hva som skjedde i dette møtet.
 - Viderefør alle åpne aksjoner fra de tidligere protokollene, også når de ikke ble nevnt i møtet. Behold numrene og \
 opprinnelig dato. Sett status ut fra det som ble sagt. Ble aksjonen ikke nevnt, behold forrige status.
 - Aksjoner som ble fullført i dette møtet, står med status som sier det. Aksjoner som alt var lukket, tas ikke med.
+- Har de tidligere protokollene ingen nummerert aksjonsliste, henter du konkrete oppgaver fra den løpende teksten i \
+den nyeste protokollen, og fra eldre protokoller bare når det er klart at oppgaven fortsatt er åpen. Ta med det en \
+navngitt person skulle gjøre. Nummerer fra 1, med datoen for møtet der oppgaven oppsto som opprinnelig dato. Utelat \
+oppgaver som må være ferdige fordi arrangementet de gjaldt, er over. Ble en oppgave ikke nevnt i dette møtet, er \
+status «Ikke nevnt».
 - Nye aksjoner får neste ledige nummer og møtets dato som opprinnelig dato. En aksjon er noe noen faktisk tok på seg \
 eller fikk. Løse forslag («noen burde kanskje ...») er ikke aksjoner, men hører hjemme i til_gjennomgang.
 </aksjoner>
@@ -101,6 +107,8 @@ leseren vet hva som må sjekkes. Ikke ta med ting som er klare.
 - Malen er delt i nummererte blokker. For hver blokk i den nye protokollen oppgir du i «mal» nummeret på malblokken \
 den skal se ut som. Samme malblokk kan brukes flere ganger, og blokker du ikke trenger, utelates.
 - Ta også med tomme avsnitt som gir luft i malen (tekst: ""), og avsnitt merket «bilde» der de står i malen.
+- Overskrifter kan være vanlige avsnitt som bare skiller seg ut ved å være understreket, fete eller større. Det står \
+i hakeparentesen. Er hele malavsnittet «fet», blir også din tekst fet uten merking.
 - Avsnitt merket «automatisk nummer/punkt» får nummer eller punkt av Word. Ikke skriv det i teksten.
 - Behold tabulatorer og **fet** skrift slik malen bruker dem. Ikke bruk annen markering.
 - For tabeller gir du alle rader. «mal_rad» er raden i maltabellen som formatet hentes fra.
@@ -135,7 +143,8 @@ _TEGN = [
     r"\bstyremøte\w*", r"\bstyret\w*", r"\bstyreleder\w*", r"\b(styre|vara)medlem\w*", r"\binnkalling\w*",
     r"\b(saksliste\w*|dagsorden\w*|agenda\w*)", r"\b(vedtak\w*|vedtar|vedtatt)\b", r"\b(protokoll\w*|referat\w*)",
     r"\bbeslutningsdyktig\w*", r"\b(sak|saken|saker)\b", r"\b(eventuelt)\b", r"\b(møtet er hevet|hever møtet|møtet hevet)\b",
-    r"\b(forfall)\b", r"\b(sameie\w*|borettslag\w*|årsmøte\w*|generalforsamling\w*)",
+    r"\b(forfall|fravær)\b", r"\bmedlemme?\w*", r"\b(kasserer|sekretær|nestleder|leder)\w*\b", r"\bgodkjent\b",
+    r"\bneste (styre)?møte\b", r"\b(sameie\w*|borettslag\w*|årsmøte\w*|generalforsamling\w*)",
 ]
 
 
@@ -146,7 +155,7 @@ def ligner_styremote(transkripsjon: dict, min_minutter: float) -> tuple[bool, st
     alt = " ".join(a["t"] for a in transkripsjon["avsnitt"]).lower()
     sterke = len(re.findall(_STERKE, alt))
     tegn = sum(bool(re.search(m, alt)) for m in _TEGN)
-    if sterke >= 2 and tegn >= 4:
+    if sterke and tegn >= 5:
         return True, ""
     return False, "samtalen ligner ikke et styremøte"
 
@@ -236,6 +245,9 @@ def kontroller(ref: Referat, transkripsjon: dict, historikk: Historikk, dato: dt
         funn.append("Talerskillet virket ikke. Sjekk ekstra nøye hvem som sa og påtok seg hva.")
     if ref.motedato and ref.motedato != dato.isoformat():
         funn.append(f"Opptaket er datert {dato:%d.%m.%Y}, men i møtet ble datoen {_norsk_dato(ref.motedato)} sagt.")
+    if historikk.mal.aksjonstabell() is None:
+        funn.append("Tidligere protokoller har ingen nummerert aksjonsliste. Åpne oppgaver er hentet fra teksten og har "
+                    "fått nye numre. Sjekk at listen er riktig.")
     tale = _norm(" ".join(a["t"] for a in transkripsjon["avsnitt"]))
     for v in ref.vedtak:
         if len(_norm(v.sitat).split()) < 3 or _norm(v.sitat) not in tale:

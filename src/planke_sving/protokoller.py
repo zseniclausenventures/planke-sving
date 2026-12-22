@@ -6,6 +6,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import standardmal
+from .config import hjem
 from .maldok import UTKAST_TITTEL, Maldokument
 from .opptak import dato_i_navn
 
@@ -83,8 +85,11 @@ def les(mappe: Path, antall: int) -> Historikk:
         if dato not in datoer and len(protokoller) < antall:
             datoer.add(dato)
             protokoller.append(Protokoll(sti, dato, innhold))
+    if not protokoller:
+        raise RuntimeError("Fant ingen lesbare, godkjente protokoller i protokollmappen.")
     if mal is None:
-        raise RuntimeError("Fant ingen godkjent .docx-protokoll å bruke som mal i protokollmappen.")
+        mal = Maldokument(standardmal.lag(hjem() / "standardmal.docx"))
+        merknader.append("Ingen tidligere protokoll finnes som Word-fil, bare PDF. Utkastet har derfor en enkel standardform.")
     return Historikk(protokoller, mal, merknader)
 
 
