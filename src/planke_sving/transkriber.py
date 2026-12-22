@@ -160,7 +160,14 @@ def skill_talere(lyd, sr):
     enhet = "cuda" if torch.cuda.is_available() else "cpu"
     pipe.to(torch.device(enhet))
     logg("Skiller talere på", enhet)
-    ut = pipe({"waveform": torch.from_numpy(lyd).unsqueeze(0), "sample_rate": sr})
+    inndata = {"waveform": torch.from_numpy(lyd).unsqueeze(0), "sample_rate": sr}
+    try:
+        ut = pipe(inndata)
+    except RuntimeError as e:
+        # Noen CPU-er og PyTorch-versjoner feiler i oneDNN («could not create a primitive»). Uten er det tregere, men virker.
+        logg("Talerskille feilet, prøver uten oneDNN:", e)
+        torch.backends.mkldnn.enabled = False
+        ut = pipe(inndata)
     ann = getattr(ut, "exclusive_speaker_diarization", None) or getattr(ut, "speaker_diarization", None) or ut
     return sorted((float(s.start), float(s.end), str(navn)) for s, _, navn in ann.itertracks(yield_label=True))
 

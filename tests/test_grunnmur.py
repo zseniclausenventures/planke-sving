@@ -96,7 +96,7 @@ def test_kjor_naa_tar_ikke_med_ferdige_eller_gamle():
 
 def test_skadet_logg_stopper(eget_hjem):
     eget_hjem.mkdir()
-    (eget_hjem / "behandlet.json").write_text("{halv")
+    (eget_hjem / "behandlet.json").write_text("{halv", encoding="utf-8")
     with pytest.raises(RuntimeError, match="skadet"):
         Tilstand()
 

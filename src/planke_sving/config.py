@@ -24,11 +24,17 @@ class Config:
     antall_protokoller: int = 5
     # Tak per protokoll i dollar. Er anslaget høyere, stopper appen og varsler.
     maks_kostnad_usd: float = 2.0
+    # Pris i dollar per million tokens (claude-sonnet-5-6, desember 2026). Endres sammen med modellen.
+    pris_inn: float = 2.0
+    pris_ut: float = 10.0
     # Kortere opptak enn dette regnes ikke som et styremøte.
     min_minutter: float = 5.0
     sprak: str = "no"
     # Tomt betyr Snippmasters eget miljø i ~/.klippverk/venv.
     transkriber_python: str = ""
+
+    def kostnad(self, tokens_inn: int, tokens_ut: int) -> float:
+        return (tokens_inn * self.pris_inn + tokens_ut * self.pris_ut) / 1e6
 
     def opptak(self) -> Path:
         return Path(os.path.expandvars(self.opptaksmappe)).expanduser()

@@ -1,0 +1,214 @@
+import os
+import subprocess
+import sys
+
+import anthropic
+import docx
+import httpx2
+import pytest
+from eksempel import TRANSKRIPSJON, lag_mal, lag_svar
+
+from planke_sving import flyt, referat, transkripsjon, varsel
+from planke_sving.config import Config, skriv
+from planke_sving.tilstand import FEILET, FERDIG, IKKE_MOTE, Tilstand, enelaas
+
+PRIVAT = {**TRANSKRIPSJON, "avsnitt": [{"s": 0, "e": 9, "taler": "Taler 1", "t": "Hei, dette er en privat samtale."}]}
+
+
+class Klokke:
+    t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+@pytest.fixture
+def rigg(tmp_path, monkeypatch):
+    """Midlertidige mapper, falsk transkribering og falsk Claude. Alt annet er ekte."""
+    class R:
+        opptak = tmp_path / "Mobilopptak"
+        drive = tmp_path / "Min disk" / "Møtereferater"
+        tale = TRANSKRIPSJON
+        claude_feil = None
+        varsler, kall, spurt = [], [], []
+        klokke = Klokke()
+
+        def nytt(self, navn="Opptak 261105_180012.m4a", innhold=b"lyd"):
+            f = self.opptak / navn
+            f.write_bytes(innhold)
+            return f
+
+        def tikk(self, sekunder=31):
+            self.klokke.t += sekunder
+            return self.o.sveip()
+
+        def protokoller(self):
+            return sorted(p.name for p in self.drive.iterdir())
+
+    r = R()
+    r.varsler, r.kall, r.spurt = [], [], []
+    r.opptak.mkdir()
+    r.drive.mkdir(parents=True)
+    lag_mal(r.drive / "2026.10.08_Styrereferat.docx")
+    r.cfg = Config(str(r.opptak), str(r.drive))
+    r.o = flyt.Overvaaking(r.cfg, 30, r.klokke)
+
+    def claude(cfg, data, hist, dato, kilde, klient=None):
+        r.kall.append(kilde)
+        if r.claude_feil:
+            raise r.claude_feil
+        return lag_svar()
+
+    monkeypatch.setattr(transkripsjon, "transkriber", lambda cfg, f, id_: r.tale)
+    monkeypatch.setattr(referat, "skriv", claude)
+    monkeypatch.setattr(varsel, "vis", lambda tittel, tekst, aapne="", **k: r.varsler.append(f"{tittel}: {tekst}"))
+    monkeypatch.setattr(varsel, "spor", lambda tittel, tekst: r.spurt.append(tekst) or r.svar)
+    r.svar = False
+    return r
+
+
+def test_nytt_opptak_gir_ett_utkast(rigg):
+    rigg.nytt()
+    assert rigg.tikk() == 0          # ikke stabil ennå
+    assert rigg.tikk() == 1
+    assert rigg.protokoller() == ["2026.10.08_Styrereferat.docx", "2026.11.05_Styrereferat.docx"]
+    assert (rigg.opptak / "Transkripsjoner" / "Opptak 261105_180012.txt").exists()
+    assert docx.Document(str(rigg.drive / "2026.11.05_Styrereferat.docx")).tables[0].cell(0, 0).text.startswith("UTKAST")
+    assert "2026.11.05_Styrereferat.docx" in rigg.varsler[-1]
+    assert rigg.tikk() == rigg.tikk() == 0 and len(rigg.kall) == 1
+
+
+def test_omstart_og_navnebytte_gir_ikke_ny_protokoll(rigg):
+    f = rigg.nytt()
+    rigg.tikk(), rigg.tikk()
+    f.rename(f.with_name("Styremøte november.m4a"))
+    rigg.o = flyt.Overvaaking(rigg.cfg, 30, rigg.klokke)
+    rigg.tikk(), rigg.tikk()
+    assert len(rigg.kall) == 1
+
+
+def test_eksisterende_protokoll_overskrives_aldri(rigg):
+    (rigg.drive / "2026.11.05_Styrereferat.docx").write_bytes(b"min egen")
+    rigg.nytt()
+    rigg.tikk(), rigg.tikk()
+    assert (rigg.drive / "2026.11.05_Styrereferat.docx").read_bytes() == b"min egen"
+    assert "2026.11.05_Styrereferat_2.docx" in rigg.protokoller()
+
+
+def test_drive_ikke_startet_proever_hvert_minutt_uten_aa_mase(rigg):
+    borte = rigg.drive.parent.with_name("borte")
+    rigg.nytt()
+    rigg.drive.parent.rename(borte)
+    rigg.tikk(), rigg.tikk()
+    for _ in range(10):
+        rigg.tikk(61)
+    assert len(rigg.varsler) == 1 and "Google Drive" in rigg.varsler[0] and not rigg.kall
+    borte.rename(borte.with_name("My Drive"))       # kommer tilbake med engelsk navn
+    rigg.tikk(61)
+    assert (rigg.drive.parent.with_name("My Drive") / "Møtereferater" / "2026.11.05_Styrereferat.docx").exists()
+
+
+def test_private_opptak_sendes_aldri(rigg):
+    rigg.tale = PRIVAT
+    rigg.nytt()
+    rigg.tikk(), rigg.tikk(), rigg.tikk()
+    assert not rigg.kall and len(rigg.protokoller()) == 1
+    assert [p["status"] for p in Tilstand().data.values()] == [IKKE_MOTE]
+
+
+def test_kjor_naa_spoer_foer_private_opptak_sendes(rigg):
+    rigg.tale = PRIVAT
+    rigg.nytt()
+    rigg.tikk(), rigg.tikk()
+    flyt.kjor_naa(rigg.cfg, [], 0.01)
+    assert len(rigg.spurt) == 1 and not rigg.kall
+    rigg.svar = True
+    flyt.kjor_naa(rigg.cfg, [], 0.01)
+    assert len(rigg.kall) == 1 and len(rigg.protokoller()) == 2
+
+
+def test_kjor_naa_med_fil_tar_ogsaa_gamle_opptak(rigg):
+    f = rigg.nytt()
+    assert flyt.merk_gamle(rigg.cfg) == 1
+    rigg.tikk(), rigg.tikk()
+    assert flyt.kjor_naa(rigg.cfg, [], 0.01) == 0 and not rigg.kall
+    assert flyt.kjor_naa(rigg.cfg, [f], 0.01) == 1 and len(rigg.kall) == 1
+
+
+def test_gir_opp_etter_tre_forsoek_og_kan_proeves_igjen(rigg):
+    rigg.claude_feil = RuntimeError("noe gikk galt")
+    rigg.nytt()
+    rigg.tikk()
+    for _ in range(6):
+        rigg.tikk(301)
+    assert len(rigg.kall) == 3 and "Kjør nå" in rigg.varsler[-1]
+    rigg.claude_feil = None
+    flyt.kjor_naa(rigg.cfg, [], 0.01)
+    assert [p["status"] for p in Tilstand().data.values()] == [FERDIG]
+
+
+def test_nettbrudd_teller_ikke_og_melder_en_gang(rigg):
+    rigg.claude_feil = anthropic.APIConnectionError(request=httpx2.Request("POST", "https://x"))
+    rigg.nytt()
+    rigg.tikk()
+    for _ in range(6):
+        rigg.tikk(301)
+    assert len(rigg.kall) == 6 and len(rigg.varsler) == 1
+    rigg.claude_feil = None
+    rigg.tikk(301)
+    assert len(rigg.protokoller()) == 2
+
+
+def test_kostnadstak_gir_opp_med_en_gang(rigg):
+    rigg.claude_feil = referat.KostnadFeil("for dyrt")
+    rigg.nytt()
+    rigg.tikk()
+    for _ in range(3):
+        rigg.tikk(301)
+    assert len(rigg.kall) == 1 and [p["status"] for p in Tilstand().data.values()] == [FEILET]
+
+
+def test_feil_ved_lagring_koster_ikke_et_nytt_kall(rigg, monkeypatch):
+    from planke_sving import protokoller
+    ekte = protokoller.lagre_nytt
+    monkeypatch.setattr(protokoller, "lagre_nytt", lambda *a: (_ for _ in ()).throw(OSError("full disk")))
+    rigg.nytt()
+    rigg.tikk(), rigg.tikk()
+    monkeypatch.setattr(protokoller, "lagre_nytt", ekte)
+    rigg.tikk(301)
+    assert len(rigg.kall) == 1 and len(rigg.protokoller()) == 2
+
+
+def test_kommandolinjen_starter_og_skriver_logg(tmp_path, eget_hjem):
+    (tmp_path / "opptak").mkdir()
+    skriv(Config(str(tmp_path / "opptak"), str(tmp_path / "ingen")))
+    r = subprocess.run([sys.executable, "-m", "planke_sving", "merk-gamle"], capture_output=True, text=True,
+                       encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1"})
+    assert r.returncode == 0, r.stderr
+    assert "0 gamle opptak" in r.stdout and (eget_hjem / "logs" / "planke-sving.log").exists()
+
+
+def test_bare_en_overvaaking_om_gangen(tmp_path):
+    skriv(Config(str(tmp_path), str(tmp_path)))
+    with enelaas("overvaking.lock"):
+        r = subprocess.run([sys.executable, "-m", "planke_sving", "overvak"], capture_output=True, timeout=30)
+    assert r.returncode == 0
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows-varsler")
+def test_varsel_taaler_farlige_filnavn(monkeypatch, tmp_path):
+    stygg = 'Møte $(New-Item pwned) <b> & "x" \'y\''
+    monkeypatch.chdir(tmp_path)
+    xml = varsel.vis("Klart", stygg, str(tmp_path / "Møte & sak.docx"), bare_test=True)
+    assert "$(New-Item pwned) &lt;b&gt; &amp;" in xml and "file:///" in xml
+    assert not (tmp_path / "pwned").exists()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows Credential Manager")
+def test_noekkelen_lagres_i_credential_manager():
+    import keyring
+    keyring.set_password("planke-sving-test", "x", "verdi")
+    try:
+        assert "Win" in type(keyring.get_keyring()).__name__ and keyring.get_password("planke-sving-test", "x") == "verdi"
+    finally:
+        keyring.delete_password("planke-sving-test", "x")

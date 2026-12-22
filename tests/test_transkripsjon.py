@@ -60,10 +60,10 @@ def test_tekstfil_overskriver_aldri_en_annens(tmp_path):
 def test_transkribering_gjenbrukes_og_feil_meldes(tmp_path, monkeypatch, eget_hjem):
     c = Config("x", "y", transkriber_python=sys.executable)
     falsk = tmp_path / "transkriber.py"
-    falsk.write_text("import sys, json\nopen(sys.argv[2],'w').write(json.dumps({'n': sys.argv[1]}))\n")
+    falsk.write_text("import sys, json\nopen(sys.argv[2],'w').write(json.dumps({'n': sys.argv[1]}))\n", encoding="utf-8")
     monkeypatch.setattr(tr, "__file__", str(tmp_path / "x.py"))
     assert tr.transkriber(c, tmp_path / "å.m4a", "id1") == {"n": str(tmp_path / "å.m4a")}
-    falsk.write_text("raise SystemExit('ødelagt opptak')")
+    falsk.write_text("raise SystemExit('ødelagt opptak')", encoding="utf-8")
     assert tr.transkriber(c, tmp_path / "annet", "id1")["n"].endswith("å.m4a")
     with pytest.raises(RuntimeError, match="ødelagt opptak"):
         tr.transkriber(c, tmp_path / "b.m4a", "id2")
