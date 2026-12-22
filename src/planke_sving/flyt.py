@@ -14,6 +14,7 @@ log = logging.getLogger("planke-sving")
 SVEIP = 15          # sekunder mellom hver gang opptaksmappen leses
 VENT_DRIVE = 60     # sekunder mellom hvert forsøk når protokollmappen mangler
 VENT_FEIL = 300     # sekunder før et mislykket opptak prøves igjen
+MELD_BORTE = 900    # sekunder opptaksmappen kan være borte før det varsles. Drive bruker litt tid etter pålogging.
 
 
 class ProtokollmappeBorte(RuntimeError):
@@ -119,6 +120,8 @@ class Overvaaking:
         self.stabil = opptak.Stabilitet(stabil_sekunder)
         self.neste: dict[str, float] = {}
         self.id_er: dict[tuple, str] = {}
+        self.borte_siden: float | None = None
+        self.borte_meldt = False
 
     def _id(self, f: Path) -> str:
         """fil_id leser filen, så svaret huskes så lenge filen er uendret."""
@@ -127,12 +130,31 @@ class Overvaaking:
             self.id_er[nokkel] = opptak.fil_id(f)
         return self.id_er[nokkel]
 
+    def _mappe(self) -> Path | None:
+        mappe = self.cfg.opptak()
+        if mappe.is_dir():
+            self.borte_siden, self.borte_meldt = None, False
+            return mappe
+        if self.borte_siden is None:
+            self.borte_siden = self.klokke()
+            log.info("Venter på opptaksmappen %s", mappe)
+        elif not self.borte_meldt and self.klokke() - self.borte_siden >= MELD_BORTE:
+            self.borte_meldt = True
+            varsel.vis("Finner ikke opptaksmappen", "Er Google Drive startet? Nye opptak behandles når mappen er tilbake.")
+        return None
+
     def sveip(self) -> int:
         n = 0
-        for f in opptak.finn_lydfiler(self.cfg.opptak()):
+        if (mappe := self._mappe()) is None:
+            return 0
+        for f in opptak.finn_lydfiler(mappe):
             if not self.stabil.er_stabil(f, self.klokke()):
                 continue
-            id_ = self._id(f)
+            try:
+                id_ = self._id(f)
+            except OSError as e:  # filen ligger i skyen og kunne ikke lastes ned akkurat nå
+                log.warning("Kunne ikke lese %s ennå: %s", f.name, e)
+                continue
             if self.neste.get(id_, 0) > self.klokke():
                 continue
             with enelaas():

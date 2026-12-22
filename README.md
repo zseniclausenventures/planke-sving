@@ -16,7 +16,13 @@ irm https://raw.githubusercontent.com/zseniclausenventures/planke-sving/main/scr
 
 Den samme kommandoen oppdaterer appen. Mapper, nøkkel og loggen over behandlede opptak beholdes.
 
-Opptak som alt ligger i mappen når appen installeres, blir ikke behandlet.
+Opptak som alt ligger i mappen når appen installeres første gang, blir ikke behandlet.
+
+### Rett fra mobilen
+
+Lag en mappe som heter `Møteopptak` rett under «Min disk» i Google Drive, og kjør kommandoen over én gang til. Da overvåker appen den mappen i stedet. Etter møtet deler du opptaket fra mobilen til Google Drive og velger `Møteopptak`. Laptopen lager referatet neste gang den er på.
+
+Ikke legg mappen inne i en mappe som er delt med andre. Da kan de høre opptaket og lese transkripsjonen.
 
 ## Bruke
 
@@ -34,7 +40,7 @@ Si gjerne dato, sted, navn og vedtak tydelig i møtet. Det gir et bedre utkast.
 
 ## Personvern
 
-- **Lyden forlater aldri maskinen.** Transkriberingen skjer lokalt.
+- **Appen sender aldri lyden noe sted.** Transkriberingen skjer lokalt. Ligger opptaksmappen i Google Drive eller en annen skytjeneste, lagres lyden og transkripsjonen også der.
 - **Teksten fra styremøter sendes til Claude API** (Anthropic), sammen med de fem siste referatene. Si fra til deltakerne at møtet tas opp og behandles slik.
 - **Opptak som ikke ligner et styremøte, sendes ikke.** De blir bare transkribert på maskinen. «Kjør nå» spør om hvert enkelt.
 - Nøkkelen ligger i Windows Credential Manager.

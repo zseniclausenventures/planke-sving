@@ -108,6 +108,36 @@ def test_drive_ikke_startet_proever_hvert_minutt_uten_aa_mase(rigg):
     assert (rigg.drive.parent.with_name("My Drive") / "Møtereferater" / "2026.11.05_Styrereferat.docx").exists()
 
 
+def test_opptak_i_drive_venter_stille_til_drive_er_klar(rigg):
+    rot = rigg.drive.parent
+    (rot / "Møteopptak").mkdir()
+    rigg.cfg.opptaksmappe = str(rot / "Møteopptak")
+    (rot / "Møteopptak" / "Opptak 261105_180012.m4a").write_bytes(b"lyd")
+    borte = rot.with_name("borte")
+    rot.rename(borte)
+    for _ in range(5):
+        rigg.tikk(60)
+    assert not rigg.varsler                         # vanlig ventetid etter pålogging
+    for _ in range(30):
+        rigg.tikk(60)
+    assert len(rigg.varsler) == 1 and "opptaksmappen" in rigg.varsler[0]
+    borte.rename(borte.with_name("My Drive"))
+    rigg.tikk(), rigg.tikk()
+    ny = borte.with_name("My Drive")
+    assert (ny / "Møtereferater" / "2026.11.05_Styrereferat.docx").exists()
+    assert (ny / "Møteopptak" / "Transkripsjoner" / "Opptak 261105_180012.txt").exists()
+
+
+def test_fil_som_ikke_er_lastet_ned_stopper_ikke_de_andre(rigg, monkeypatch):
+    from planke_sving import opptak
+    rigg.nytt("Opptak 261104_180012.m4a", b"sky")
+    rigg.nytt()
+    ekte = opptak.fil_id
+    monkeypatch.setattr(opptak, "fil_id", lambda f: (_ for _ in ()).throw(OSError("sky")) if "261104" in f.name else ekte(f))
+    rigg.tikk(), rigg.tikk()
+    assert len(rigg.kall) == 1
+
+
 def test_private_opptak_sendes_aldri(rigg):
     rigg.tale = PRIVAT
     rigg.nytt()

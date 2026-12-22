@@ -37,21 +37,26 @@ class Config:
         return (tokens_inn * self.pris_inn + tokens_ut * self.pris_ut) / 1e6
 
     def opptak(self) -> Path:
-        return Path(os.path.expandvars(self.opptaksmappe)).expanduser()
+        """Opptaksmappen. Den kan ligge i Google Drive, og finnes da ikke før Drive er startet."""
+        return _forste_som_finnes(self.opptaksmappe) or Path(os.path.expandvars(self.opptaksmappe)).expanduser()
 
     def transkripsjoner(self) -> Path:
         return self.opptak() / "Transkripsjoner"
 
     def protokoller(self) -> Path | None:
         """Protokollmappen, eller None når Google Drive ikke er startet."""
-        for kandidat in drive_varianter(os.path.expandvars(self.protokollmappe)):
-            sti = Path(kandidat).expanduser()
-            try:
-                if sti.is_dir():
-                    return sti
-            except OSError:
-                continue
-        return None
+        return _forste_som_finnes(self.protokollmappe)
+
+
+def _forste_som_finnes(mappe: str) -> Path | None:
+    for kandidat in drive_varianter(os.path.expandvars(mappe)):
+        sti = Path(kandidat).expanduser()
+        try:
+            if sti.is_dir():
+                return sti
+        except OSError:
+            continue
+    return None
 
 
 def drive_varianter(sti: str) -> list[str]:

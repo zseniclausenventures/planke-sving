@@ -29,6 +29,16 @@ function Finn-Opptaksmappe {
   }
 }
 
+function Finn-Driveopptak {
+  # Egen mappe i Google Drive som mobilen laster opp til: «Møteopptak», rett under Min disk.
+  foreach ($disk in Get-PSDrive -PSProvider FileSystem) {
+    foreach ($drive in 'Min disk', 'My Drive') {
+      $m = Join-Path $disk.Root "$drive\M$([char]0xF8)teopptak"
+      if (Test-Path -LiteralPath $m -PathType Container) { return $m }
+    }
+  }
+}
+
 function Finn-Protokollmapper {
   foreach ($disk in Get-PSDrive -PSProvider FileSystem) {
     foreach ($drive in 'Min disk', 'My Drive') {
@@ -97,7 +107,12 @@ try {
   $cfg = $null
   $cfgfil = Join-Path $hjem 'config.json'
   if (Test-Path $cfgfil) { $cfg = Get-Content $cfgfil -Raw -Encoding UTF8 | ConvertFrom-Json }
-  $opptak = if ($cfg -and (Test-Path -LiteralPath $cfg.opptaksmappe)) { $cfg.opptaksmappe } else { Finn-Opptaksmappe }
+  $opptak = Finn-Driveopptak
+  if (-not $opptak -and $cfg) {
+    if (Test-Path -LiteralPath $cfg.opptaksmappe) { $opptak = $cfg.opptaksmappe }
+    elseif ($cfg.opptaksmappe -match '\\(Min disk|My Drive)\\') { throw 'Finner ikke opptaksmappen i Google Drive. Start Google Drive, vent litt og kjør dette på nytt.' }
+  }
+  if (-not $opptak) { $opptak = Finn-Opptaksmappe }
   if (-not $opptak) {
     Write-Host '      Velg mappen der opptakene legges (et vindu har åpnet seg).' -ForegroundColor Yellow
     $opptak = Velg-Mappe 'Velg mappen der lydopptakene legges'

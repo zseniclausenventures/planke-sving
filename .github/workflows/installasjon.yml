@@ -63,13 +63,22 @@ jobs:
           $t = Get-Content $logg -Raw -Encoding UTF8
           if ($t -notmatch 'ikke_mote' -or $t -notmatch 'fra_for') { throw 'Opptaket ble ikke behandlet som ventet' }
           if (Get-ChildItem 'C:\Min disk\Styret' -Recurse -File) { throw 'Det skulle ikke blitt laget en protokoll' }
-      - name: Installer på nytt oppå (oppdatering)
+      - name: Installer på nytt oppå, nå med opptaksmappe i Google Drive
         run: |
+          $ny = "C:\Min disk\M$([char]0xF8)teopptak"
+          New-Item -ItemType Directory -Force $ny | Out-Null
           irm "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/scripts/install-windows.ps1" | iex
           & "$env:USERPROFILE\.planke-sving\venv\Scripts\python.exe" -m planke_sving status
           $n = @(Get-CimInstance Win32_Process -Filter "Name = 'pythonw.exe'" | Where-Object { $_.CommandLine -like '*planke_sving overvak*' }).Count
           "Prosesser etter oppdatering: $n"
           if ($n -lt 1 -or $n -gt 2) { throw 'Feil antall prosesser' }
+          $c = Get-Content "$env:USERPROFILE\.planke-sving\config.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($c.opptaksmappe -ne $ny) { throw "Feil opptaksmappe: $($c.opptaksmappe)" }
+          Copy-Item "$env:TEMP\tale.wav" "$ny\Fra mobilen 261106_180012.wav"
+          Add-Content "$ny\Fra mobilen 261106_180012.wav" 'x'
+          foreach ($i in 1..30) { Start-Sleep 4; if (Test-Path "$ny\Transkripsjoner\*.txt") { break } }
+          Get-ChildItem "$ny\Transkripsjoner" | ForEach-Object { $_.Name }
+          if (-not (Test-Path "$ny\Transkripsjoner\Fra mobilen 261106_180012.txt")) { throw 'Opptaket fra Drive ble ikke behandlet' }
       - name: Vanlig bruker uten administrator
         run: |
           $p = [guid]::NewGuid().ToString() + 'Aa1!'
