@@ -100,7 +100,9 @@ eller fikk. Løse forslag («noen burde kanskje ...») er ikke aksjoner, men hø
 <til_gjennomgang>
 Alt som er uklart: talere du ikke kan navngi sikkert, vedtak som kan forstås på flere måter, ansvarlige, aksjoner, og \
 beløp, datoer og navn som kan være hørt feil. Korte, konkrete punkter med tidspunkt fra transkripsjonen, slik at \
-leseren vet hva som må sjekkes. Ikke ta med ting som er klare.
+leseren vet hva som må sjekkes. Det viktigste først: vedtak og stemmer, hvem som sa eller fikk ansvar for noe, så \
+beløp og datoer. Vanligvis holder det med 5-10 punkter på én eller to setninger. Hørefeil du trygt har rettet, samles \
+i ett punkt til slutt. Ikke ta med ting som er klare, og ikke råd om hva styret bør gjøre.
 </til_gjennomgang>
 
 <form>

@@ -15,6 +15,8 @@ Windows-app som lager utkast til styreprotokoll fra lydopptak. Kjører i bakgrun
 - `transkripsjon.py`: starter `transkriber.py` uten vindu og med lav prioritet, holder maskinen våken, mellomlagrer i `transkripsjoner/<id>.json`.
 - `protokoller.py`: finner tidligere protokoller (nyeste dato, høyeste revisjon, én per møte), hopper over filer med gjennomgangsboksen (ikke godkjent), lagrer med `open("xb")` så ingenting kan overskrives.
 - `maldok.py`: deler malen i nummererte blokker (`P1`, `T1`). Claude velger malblokk per avsnitt, `word.py` kopierer formatet derfra. Koden kjenner derfor ingen bestemt mal.
+- `standardmal.py`: enkel mal som brukes når protokollmappen bare har PDF-er. Innholdet følger fortsatt PDF-ene.
+- Protokollene kan være uformelle: ingen saksnumre, ingen aksjonsliste, alt i stilen «Normal» med fet og understreking for hånd. `maldok.beskrivelse()` viser derfor formateringen, og aksjoner hentes da fra løpende tekst.
 - `referat.py`: lokal sjekk av om opptaket er et styremøte (før noe sendes), instruksen, skjemaet `Referat`, kallet, kostnadstak, `logs/forbruk.csv` og mekanisk kontroll av svaret (vedtak må ha ordrett sitat, åpne aksjoner må være med).
 - `word.py`: bygger .docx fra malfilen. Gjennomgangsboksen øverst er også UTKAST-merket. Slettes den, regnes protokollen som godkjent.
 - `flyt.py`: ett opptak fra start til slutt, `Overvaaking` (sveip hvert 15. sekund) og `kjor_naa`. Drive borte og nettbrudd teller ikke som mislykkede forsøk.

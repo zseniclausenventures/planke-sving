@@ -16,8 +16,8 @@ from .referat import AKSJONSLISTE, Referat
 log = logging.getLogger("planke-sving")
 
 AKSJONSFELT = [
-    ("nummer", "Nr.", 7), ("aksjon", "Aksjon", 37), ("ansvarlig", "Ansvarlig", 15),
-    ("frist", "Frist", 13), ("opprinnelig_dato", "Opprinnelig dato", 14), ("status", "Status", 14),
+    ("nummer", "Nr.", 6), ("aksjon", "Aksjon", 32), ("ansvarlig", "Ansvarlig", 14),
+    ("frist", "Frist", 12), ("opprinnelig_dato", "Opprinnelig dato", 14), ("status", "Status", 22),
 ]
 _UGYLDIG_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 
@@ -260,7 +260,7 @@ def aksjonstabell(ref: Referat, mal: Maldokument, bredde: int):
             if malen is not None:
                 p = nytt_avsnitt(malen, f"**{v}**" if hoderad and v else v)
             else:
-                p = _enkelt_avsnitt(v, fet=hoderad, halvpunkt=19)
+                p = _enkelt_avsnitt(v, fet=hoderad, halvpunkt=18)
             tr.append(_celle(b, [p], (fyll or "E7E6E6") if hoderad else None))
         return tr
 
