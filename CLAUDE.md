@@ -12,7 +12,7 @@ Windows-app som lager utkast til styreprotokoll fra lydopptak. Kjører i bakgrun
 - `opptak.py`: finner lydfiler, venter på stabil størrelse, leser dato fra navn eller fil, `fil_id` som tåler navnebytte.
 - `tilstand.py`: `behandlet.json` (statuser `ferdig`, `fra_for`, `ikke_mote`, `feilet`) og låsen mellom overvåking og «Kjør nå». Skadet logg stopper appen med vilje.
 
-## Avvik fra ~/.claude/stack.md (godkjent av Bengt 22.12.2026)
+## Avvik fra ~/.claude/stack.md (godkjent av eieren 22.12.2026)
 - Python-bakgrunnsjobb i stedet for web/Tauri: appen har ikke eget grensesnitt og må gjenbruke Snippmasters Python-miljø.
 - Python 3.12, samme som Snippmaster.
 - Nøkkel i Windows Credential Manager, ikke Doppler. Logg lokalt, ikke Sentry: innholdet er et privat styres.
