@@ -1,0 +1,14 @@
+#!/bin/sh
+# Stopper nøkler, lyd, transkripsjoner og protokoller før de havner i det offentlige repoet.
+set -e
+forbudt=$(git diff --cached --name-only --diff-filter=ACMR | grep -iE '(^samples/|\.(m4a|mp3|wav|aac|flac|ogg|oga|opus|wma|amr|3gp|3ga|mp4|aif|aiff|caf|docx?|pdf|srt)$|(^|/)(config\.json|hf_token|\.env[^/]*)$)' || true)
+if [ -n "$forbudt" ]; then
+  echo "STOPPET: disse filene skal aldri i repoet:" >&2
+  echo "$forbudt" >&2
+  exit 1
+fi
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "STOPPET: gitleaks mangler, kan ikke lete etter nøkler." >&2
+  exit 1
+fi
+gitleaks git --pre-commit --staged --redact --no-banner .

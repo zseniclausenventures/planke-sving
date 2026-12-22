@@ -1,0 +1,29 @@
+name: test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  innhold:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - name: Ingen lyd, transkripsjoner, protokoller eller nøkkelfiler
+        run: |
+          if git log --all --name-only --format= | sort -u | grep -iE '(^samples/|\.(m4a|mp3|wav|aac|flac|ogg|oga|opus|wma|amr|3gp|3ga|mp4|aif|aiff|caf|docx?|pdf|srt)$|(^|/)(config\.json|hf_token|\.env[^/]*)$)'; then
+            echo "Forbudt fil i historikken"; exit 1
+          fi
+      - name: gitleaks
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.0 git /repo --redact --no-banner
+  test:
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-latest, macos-latest] }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - run: uv run --python 3.12 pytest -q

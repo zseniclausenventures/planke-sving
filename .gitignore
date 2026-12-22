@@ -1,0 +1,44 @@
+# Innhold som aldri skal i det offentlige repoet
+samples/
+config.json
+*.log
+logs/
+.env
+.env.*
+hf_token
+
+# Lyd, transkripsjoner og protokoller, uansett hvor de ligger
+*.m4a
+*.mp3
+*.wav
+*.aac
+*.flac
+*.ogg
+*.oga
+*.opus
+*.wma
+*.amr
+*.3gp
+*.3ga
+*.mp4
+*.aif
+*.aiff
+*.caf
+*.docx
+*.doc
+*.pdf
+*.srt
+*.txt
+!requirements*.txt
+Transkripsjoner/
+
+# Python
+.venv/
+.venv-*/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+.DS_Store
