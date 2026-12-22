@@ -222,13 +222,20 @@ def _norm(s: str) -> str:
     return re.sub(r"[^\wæøå]+", " ", s.lower()).strip()
 
 
+def _norsk_dato(iso: str) -> str:
+    try:
+        return f"{dt.date.fromisoformat(iso):%d.%m.%Y}"
+    except ValueError:
+        return iso
+
+
 def kontroller(ref: Referat, transkripsjon: dict, historikk: Historikk, dato: dt.date) -> list[str]:
     """Mekanisk kontroll. Funnene legges i gjennomgangsboksen, ingenting rettes i stillhet."""
     funn = list(historikk.merknader)
     if transkripsjon.get("talerfeil"):
         funn.append("Talerskillet virket ikke. Sjekk ekstra nøye hvem som sa og påtok seg hva.")
     if ref.motedato and ref.motedato != dato.isoformat():
-        funn.append(f"Opptaket er datert {dato:%d.%m.%Y}, men i møtet ble datoen {ref.motedato} sagt.")
+        funn.append(f"Opptaket er datert {dato:%d.%m.%Y}, men i møtet ble datoen {_norsk_dato(ref.motedato)} sagt.")
     tale = _norm(" ".join(a["t"] for a in transkripsjon["avsnitt"]))
     for v in ref.vedtak:
         if len(_norm(v.sitat).split()) < 3 or _norm(v.sitat) not in tale:

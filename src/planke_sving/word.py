@@ -236,6 +236,9 @@ def aksjonstabell(ref: Referat, mal: Maldokument, bredde: int):
     treff = mal.aksjonstabell()
     hode_mal = kropp_mal = fyll = None
     if treff:
+        stil = treff[0].find(qn("w:tblPr") + "/" + qn("w:tblStyle"))
+        if stil is not None:
+            tbl.find(qn("w:tblPr")).insert(0, copy.deepcopy(stil))  # gir samme linjeavstand som malens tabeller
         malrader = rader(treff[0])
         hode = celler(malrader[0])[0]
         hode_mal = hode.find(qn("w:p"))

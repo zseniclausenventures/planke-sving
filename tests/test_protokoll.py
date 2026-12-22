@@ -120,7 +120,7 @@ def test_tabeller_faar_nye_rader_med_malens_format(mal):
     assert [c.text for c in aksjoner.rows[0].cells] == ["Nr.", "Aksjon", "Ansvarlig", "Frist", "Opprinnelig dato", "Status"]
     assert [r.cells[0].text for r in aksjoner.rows[1:]] == ["14", "15", "16"]
     assert aksjoner.cell(1, 3).text == ""
-    assert "D9E8F0" in aksjoner._tbl.xml
+    assert "D9E8F0" in aksjoner._tbl.xml and aksjoner.style.name == "Table Grid"
 
 
 def test_aksjonslisten_kommer_med_selv_om_claude_glemmer_den(mal):
@@ -144,7 +144,7 @@ def test_kontroll_finner_mangler(mal):
     s.vedtak[0].sitat = "styret vedtok enstemmig å selge huset"
     s.aksjoner = [s.aksjoner[0], s.aksjoner[0]]
     funn = " ".join(referat.kontroller(s, {**TRANSKRIPSJON, "talerfeil": "x"}, h, DATO))
-    for ventet in ("Talerskillet", "2026-11-06", "kunne ikke spores", "14 er brukt flere", "aksjon 15 fra forrige"):
+    for ventet in ("Talerskillet", "06.11.2026", "kunne ikke spores", "14 er brukt flere", "aksjon 15 fra forrige"):
         assert ventet in funn
 
 
